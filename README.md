@@ -2,7 +2,7 @@
 
 A frontend tool that generates realistic, platform-styled profile cards for mockups, portfolios, landing pages, and demos — no real accounts or APIs involved.
 
-![Social Profile Card Generator Screenshot](screenshot.png)
+![Social Profile Card Generator Screenshot](./overview.png)
 
 ## Why I built this
 
