@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Social Profile Card Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* =========================================================
+   0. RESET + TOOL DESIGN TOKENS
+   ========================================================= */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-font-smoothing:antialiased;}
+:root{
+  --tool-bg:#f3f4f7;
+  --tool-panel:#ffffff;
+  --tool-panel-alt:#f9fafb;
+  --tool-border:#e4e6ec;
+  --tool-text:#15171f;
+  --tool-text-soft:#6b7080;
+  --tool-accent:#5b5bf6;
+  --tool-accent-soft:#eceeff;
+  --tool-shadow:0 1px 2px rgba(20,20,40,.04),0 8px 24px -12px rgba(20,20,40,.12);
+  --tool-radius:14px;
+  --stage-bg:
+    linear-gradient(45deg,#e9eaf0 25%,transparent 25%) -10px 0/20px 20px,
+    linear-gradient(-45deg,#e9eaf0 25%,transparent 25%) -10px 0/20px 20px,
+    linear-gradient(45deg,transparent 75%,#e9eaf0 75%) -10px 0/20px 20px,
+    linear-gradient(-45deg,transparent 75%,#e9eaf0 75%) -10px 0/20px 20px,
+    #f6f6f9;
+}
+body[data-theme="dark"]{
+  --tool-bg:#0f1016;
+  --tool-panel:#181a23;
+  --tool-panel-alt:#1e202b;
+  --tool-border:#2b2e3b;
+  --tool-text:#eef0f6;
+  --tool-text-soft:#9498ab;
+  --tool-accent:#8a8bff;
+  --tool-accent-soft:#26273f;
+  --tool-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px -12px rgba(0,0,0,.5);
+  --stage-bg:
+    linear-gradient(45deg,#20222e 25%,transparent 25%) -10px 0/20px 20px,
+    linear-gradient(-45deg,#20222e 25%,transparent 25%) -10px 0/20px 20px,
+    linear-gradient(45deg,transparent 75%,#20222e 75%) -10px 0/20px 20px,
+    linear-gradient(-45deg,transparent 75%,#20222e 75%) -10px 0/20px 20px,
+    #14151d;
+}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--tool-bg);
+  color:var(--tool-text);
+  min-height:100vh;
+  transition:background .25s ease,color .25s ease;
+}
+
+/* =========================================================
+   1. APP SHELL
+   ========================================================= */
+.app-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 24px;background:var(--tool-panel);
+  border-bottom:1px solid var(--tool-border);
+  position:sticky;top:0;z-index:40;
+}
+.app-header h1{font-size:17px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;}
+.app-header .logo-mark{
+  width:28px;height:28px;border-radius:8px;flex:none;
+  background:conic-gradient(from 220deg,#5b5bf6,#c56bf0,#ff8a65,#5b5bf6);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;
+}
+.app-header .sub{font-size:12px;color:var(--tool-text-soft);font-weight:500;margin-left:2px;}
+.theme-toggle{
+  border:1px solid var(--tool-border);background:var(--tool-panel-alt);color:var(--tool-text);
+  width:38px;height:38px;border-radius:10px;cursor:pointer;font-size:16px;
+  display:flex;align-items:center;justify-content:center;transition:.15s;
+}
+.theme-toggle:hover{border-color:var(--tool-accent);}
+
+.app-body{
+  display:grid;
+  grid-template-columns:340px 1fr;
+  min-height:calc(100vh - 61px);
+}
+@media (max-width:920px){
+  .app-body{grid-template-columns:1fr;}
+}
+
+/* =========================================================
+   2. SIDEBAR / CONTROLS
+   ========================================================= */
+.sidebar{
+  background:var(--tool-panel);
+  border-right:1px solid var(--tool-border);
+  padding:18px 18px 40px;
+  overflow-y:auto;
+  max-height:calc(100vh - 61px);
+}
+@media (max-width:920px){ .sidebar{max-height:none;border-right:none;border-bottom:1px solid var(--tool-border);} }
+
+.platform-grid{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:22px;
+}
+@media (max-width:400px){.platform-grid{grid-template-columns:repeat(4,1fr);}}
+.plat-btn{
+  border:1.5px solid var(--tool-border);background:var(--tool-panel-alt);
+  border-radius:12px;padding:8px 4px 7px;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;gap:5px;transition:.15s;color:var(--tool-text);
+}
+.plat-btn:hover{border-color:var(--tool-accent);transform:translateY(-1px);}
+.plat-btn.active{border-color:var(--pc,var(--tool-accent));background:var(--tool-accent-soft);}
+.plat-icon{
+  width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:12px;font-weight:800;background:var(--pc,#888);flex:none;
+}
+.plat-btn span{font-size:9.5px;font-weight:600;color:var(--tool-text-soft);letter-spacing:.01em;}
+.plat-btn.active span{color:var(--tool-text);}
+
+.field-group{margin-bottom:16px;}
+.field-group label{
+  display:block;font-size:11.5px;font-weight:600;color:var(--tool-text-soft);
+  margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;
+}
+.field-group input[type=text],
+.field-group input[type=number],
+.field-group textarea,
+.field-group select{
+  width:100%;border:1.5px solid var(--tool-border);background:var(--tool-panel-alt);
+  color:var(--tool-text);border-radius:9px;padding:9px 11px;font-size:13.5px;font-family:inherit;
+  transition:.15s;
+}
+.field-group input:focus,.field-group textarea:focus,.field-group select:focus{
+  outline:none;border-color:var(--tool-accent);background:var(--tool-panel);
+}
+.field-group textarea{resize:vertical;min-height:56px;}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+.avatar-row{display:flex;align-items:center;gap:10px;}
+.avatar-preview-sm{
+  width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;border:1.5px solid var(--tool-border);
+}
+.btn-mini{
+  border:1.5px solid var(--tool-border);background:var(--tool-panel-alt);color:var(--tool-text);
+  padding:8px 10px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s;
+}
+.btn-mini:hover{border-color:var(--tool-accent);color:var(--tool-accent);}
+
+.toggle-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 2px;border-bottom:1px solid var(--tool-border);
+}
+.toggle-row:last-child{border-bottom:none;}
+.toggle-row span{font-size:13px;font-weight:500;}
+.switch{position:relative;width:38px;height:22px;flex:none;}
+.switch input{opacity:0;width:0;height:0;}
+.switch .track{
+  position:absolute;inset:0;background:var(--tool-border);border-radius:20px;cursor:pointer;transition:.2s;
+}
+.switch .track::before{
+  content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;
+  transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25);
+}
+.switch input:checked + .track{background:var(--tool-accent);}
+.switch input:checked + .track::before{transform:translateX(16px);}
+
+.section-title{
+  font-size:11.5px;font-weight:700;color:var(--tool-text-soft);text-transform:uppercase;
+  letter-spacing:.06em;margin:22px 0 10px;display:flex;align-items:center;gap:6px;
+}
+.section-title::after{content:"";flex:1;height:1px;background:var(--tool-border);}
+
+.size-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:18px;}
+.size-btn{
+  border:1.5px solid var(--tool-border);background:var(--tool-panel-alt);border-radius:9px;
+  padding:8px 2px;cursor:pointer;font-size:10.5px;font-weight:600;color:var(--tool-text-soft);
+  display:flex;flex-direction:column;align-items:center;gap:5px;transition:.15s;
+}
+.size-btn .shape{border:1.5px solid currentColor;border-radius:2px;opacity:.6;}
+.size-btn[data-size="default"] .shape{width:12px;height:16px;}
+.size-btn[data-size="square"] .shape{width:15px;height:15px;}
+.size-btn[data-size="story"] .shape{width:9px;height:16px;}
+.size-btn[data-size="banner"] .shape{width:18px;height:8px;}
+.size-btn.active{border-color:var(--tool-accent);color:var(--tool-accent);background:var(--tool-accent-soft);}
+
+.color-row{display:flex;align-items:center;gap:10px;}
+.color-row input[type=color]{
+  width:40px;height:36px;border:1.5px solid var(--tool-border);border-radius:9px;padding:2px;
+  background:var(--tool-panel-alt);cursor:pointer;
+}
+.btn-random{
+  width:100%;padding:11px;border-radius:10px;border:none;cursor:pointer;
+  background:linear-gradient(135deg,#5b5bf6,#c56bf0);color:#fff;font-weight:700;font-size:13.5px;
+  display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,box-shadow .15s;
+  margin-bottom:6px;
+}
+.btn-random:hover{transform:translateY(-1px);box-shadow:0 8px 20px -8px rgba(91,91,246,.6);}
+.btn-random:active{transform:translateY(0);}
+
+.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.btn-export{
+  border:1.5px solid var(--tool-border);background:var(--tool-panel-alt);color:var(--tool-text);
+  padding:10px 8px;border-radius:10px;font-size:12.5px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;transition:.15s;
+}
+.btn-export:hover{border-color:var(--tool-accent);color:var(--tool-accent);}
+.btn-export.wide{grid-column:1/-1;}
+
+/* =========================================================
+   3. MAIN STAGE
+   ========================================================= */
+.stage-wrap{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:34px 20px 60px;min-height:100%;
+}
+.stage-toolbar{
+  display:flex;align-items:center;gap:10px;margin-bottom:26px;flex-wrap:wrap;justify-content:center;
+}
+.stage-toolbar .pill{
+  background:var(--tool-panel);border:1px solid var(--tool-border);padding:6px 13px;border-radius:20px;
+  font-size:12px;font-weight:600;color:var(--tool-text-soft);box-shadow:var(--tool-shadow);
+}
+.stage-toolbar .pill b{color:var(--tool-text);}
+.stage{
+  background:var(--stage-bg);
+  background-size:20px 20px,20px 20px,20px 20px,20px 20px,auto;
+  border-radius:22px;padding:44px;display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 0 0 1px var(--tool-border);
+  min-width:300px;
+}
+#cardMount{transition:transform .35s cubic-bezier(.2,.9,.25,1),opacity .25s ease;}
+#cardMount.swap{opacity:0;transform:scale(.94) translateY(6px);}
+
+/* =========================================================
+   4. MODAL (code viewer)
+   ========================================================= */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(10,10,16,.55);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;z-index:100;padding:20px;
+}
+.modal-overlay.show{display:flex;}
+.modal{
+  background:var(--tool-panel);border-radius:16px;width:min(760px,100%);max-height:85vh;
+  display:flex;flex-direction:column;box-shadow:0 30px 60px -20px rgba(0,0,0,.4);overflow:hidden;
+}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--tool-border);}
+.modal-head h3{font-size:15px;font-weight:700;}
+.modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--tool-text-soft);line-height:1;}
+.modal-tabs{display:flex;gap:6px;padding:12px 20px 0;}
+.modal-tab{
+  border:none;background:var(--tool-panel-alt);color:var(--tool-text-soft);padding:8px 14px;
+  border-radius:8px 8px 0 0;font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.modal-tab.active{background:var(--tool-accent-soft);color:var(--tool-accent);}
+.modal-body{padding:16px 20px 20px;overflow:auto;flex:1;}
+.modal-body pre{
+  background:#0d0e14;color:#dfe3f0;padding:16px;border-radius:10px;font-family:'JetBrains Mono',monospace;
+  font-size:12px;line-height:1.6;overflow:auto;max-height:50vh;white-space:pre-wrap;word-break:break-word;
+}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--tool-border);}
+.btn-primary{
+  background:var(--tool-accent);color:#fff;border:none;padding:10px 16px;border-radius:9px;
+  font-size:13px;font-weight:700;cursor:pointer;
+}
+.btn-secondary{
+  background:var(--tool-panel-alt);color:var(--tool-text);border:1.5px solid var(--tool-border);
+  padding:10px 16px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;
+}
+
+/* toast */
+.toast{
+  position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:#181a23;color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;
+  opacity:0;pointer-events:none;transition:.25s;z-index:200;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* =========================================================
+   5. SHARED CARD BASE
+   ========================================================= */
+.spc-card{
+  position:relative;overflow:hidden;font-family:'Inter',system-ui,sans-serif;
+  box-shadow:0 20px 45px -18px rgba(0,0,0,.35);
+}
+.spc-card[data-size="default"]{width:380px;min-height:460px;}
+.spc-card[data-size="square"]{width:420px;height:420px;}
+.spc-card[data-size="story"]{width:300px;height:533px;}
+.spc-card[data-size="banner"]{width:760px;height:230px;}
+.spc-card *{box-sizing:border-box;}
+.spc-hidden{display:none !important;}
+.spc-row{display:flex;align-items:center;}
+.spc-verified{
+  display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  flex:none;
+}
+.spc-verified svg{width:100%;height:100%;}
+.spc-statbox{display:flex;flex-direction:column;align-items:center;min-width:0;}
+.spc-statbox .n{font-weight:800;line-height:1.1;}
+.spc-statbox .l{opacity:.65;font-weight:500;}
+
+/* ---------- Instagram ---------- */
+.spc-instagram{
+  background:#ffffff;color:#262626;border-radius:18px;padding:30px 26px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:14px;
+  border:1px solid #efefef;
+}
+.spc-instagram .ig-ring{
+  width:92px;height:92px;border-radius:50%;padding:3px;
+  background:conic-gradient(from -90deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5,#feda75);
+  flex:none;
+}
+.spc-instagram .ig-ring .inner{width:100%;height:100%;border-radius:50%;padding:3px;background:#fff;}
+.spc-instagram .ig-ring img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
+.spc-instagram .ig-name{font-size:17px;font-weight:700;display:flex;align-items:center;gap:5px;}
+.spc-instagram .ig-handle{font-size:13px;color:#8e8e8e;font-weight:500;}
+.spc-instagram .ig-bio{font-size:13px;color:#262626;max-width:270px;line-height:1.45;}
+.spc-instagram .ig-stats{display:flex;gap:26px;margin-top:6px;padding-top:16px;border-top:1px solid #efefef;width:100%;justify-content:center;}
+.spc-instagram .spc-statbox .n{font-size:16px;color:#262626;}
+.spc-instagram .spc-statbox .l{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:#8e8e8e;}
+.spc-instagram[data-size="banner"]{flex-direction:row;text-align:left;gap:22px;padding:0 40px;justify-content:flex-start;}
+.spc-instagram[data-size="banner"] .ig-stats{border-top:none;padding-top:0;margin-top:0;justify-content:flex-start;}
+.spc-instagram[data-size="banner"] .ig-bio{max-width:220px;}
+
+/* ---------- Twitter / X ---------- */
+.spc-twitter{
+  background:#000000;color:#e7e9ea;border-radius:20px;padding:24px;
+  display:flex;flex-direction:column;gap:14px;justify-content:center;
+  border:1px solid #2f3336;
+}
+.spc-twitter .tw-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.spc-twitter .tw-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #000;}
+.spc-twitter .tw-xmark{
+  width:34px;height:34px;border-radius:50%;background:#16181c;display:flex;align-items:center;
+  justify-content:center;font-weight:800;font-size:15px;flex:none;
+}
+.spc-twitter .tw-name{font-size:18px;font-weight:800;display:flex;align-items:center;gap:5px;}
+.spc-twitter .tw-handle{font-size:13.5px;color:#71767b;margin-top:1px;}
+.spc-twitter .tw-bio{font-size:14px;line-height:1.5;color:#e7e9ea;}
+.spc-twitter .tw-joined{font-size:12.5px;color:#71767b;display:flex;align-items:center;gap:5px;}
+.spc-twitter .tw-stats{display:flex;gap:18px;font-size:13.5px;}
+.spc-twitter .tw-stats b{color:#e7e9ea;font-weight:800;}
+.spc-twitter .tw-stats span{color:#71767b;}
+.spc-twitter[data-size="banner"] .tw-top{align-items:center;}
+
+/* ---------- Facebook ---------- */
+.spc-facebook{
+  background:#ffffff;color:#050505;border-radius:12px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.15);
+}
+.spc-facebook .fb-cover{height:34%;min-height:96px;background:linear-gradient(135deg,#1877f2,#5aa5ff 60%,#9dc6ff);position:relative;flex:none;}
+.spc-facebook .fb-avatar-wrap{
+  position:absolute;left:22px;bottom:-38px;width:88px;height:88px;border-radius:50%;
+  border:4px solid #fff;background:#fff;
+}
+.spc-facebook .fb-avatar-wrap img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
+.spc-facebook .fb-body{padding:46px 22px 22px;display:flex;flex-direction:column;gap:8px;flex:1;justify-content:center;}
+.spc-facebook .fb-name{font-size:18px;font-weight:800;display:flex;align-items:center;gap:5px;}
+.spc-facebook .fb-bio{font-size:13px;color:#65676b;line-height:1.4;}
+.spc-facebook .fb-stats{display:flex;gap:6px;font-size:13.5px;font-weight:600;color:#65676b;margin-top:6px;}
+.spc-facebook .fb-stats b{color:#050505;font-weight:800;}
+.spc-facebook[data-size="banner"] .fb-cover{width:38%;height:100%;flex:none;}
+.spc-facebook[data-size="banner"]{flex-direction:row;}
+.spc-facebook[data-size="banner"] .fb-avatar-wrap{left:auto;right:-38px;top:50%;bottom:auto;transform:translateY(-50%);}
+.spc-facebook[data-size="banner"] .fb-body{padding-left:60px;}
+
+/* ---------- LinkedIn ---------- */
+.spc-linkedin{
+  background:#ffffff;color:#000000e0;border-radius:10px;overflow:hidden;border:1px solid #e3e6e8;
+  display:flex;flex-direction:column;
+}
+.spc-linkedin .li-banner{height:64px;background:linear-gradient(120deg,#0a66c2,#37a1f0);flex:none;position:relative;}
+.spc-linkedin .li-avatar-wrap{
+  position:absolute;left:22px;bottom:-32px;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:#fff;
+}
+.spc-linkedin .li-avatar-wrap img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
+.spc-linkedin .li-body{padding:42px 22px 22px;display:flex;flex-direction:column;gap:5px;flex:1;justify-content:center;}
+.spc-linkedin .li-name{font-size:17px;font-weight:700;display:flex;align-items:center;gap:5px;color:#000000e0;}
+.spc-linkedin .li-headline{font-size:13px;color:#00000099;line-height:1.4;}
+.spc-linkedin .li-company{font-size:12.5px;color:#00000099;font-weight:600;}
+.spc-linkedin .li-loc{font-size:12px;color:#00000099;}
+.spc-linkedin .li-stats{margin-top:8px;font-size:13px;font-weight:700;color:#0a66c2;}
+.spc-linkedin[data-size="banner"]{flex-direction:row;}
+.spc-linkedin[data-size="banner"] .li-banner{width:30%;height:100%;flex:none;}
+.spc-linkedin[data-size="banner"] .li-avatar-wrap{left:auto;right:-32px;top:50%;bottom:auto;transform:translateY(-50%);}
+.spc-linkedin[data-size="banner"] .li-body{padding-left:56px;}
+
+/* ---------- TikTok ---------- */
+.spc-tiktok{
+  background:#010101;color:#fff;border-radius:20px;padding:28px 24px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;justify-content:center;
+  position:relative;
+}
+.spc-tiktok::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 15% 10%,rgba(37,244,238,.18),transparent 45%),
+             radial-gradient(circle at 85% 85%,rgba(254,44,85,.18),transparent 45%);
+}
+.spc-tiktok .tt-avatar-wrap{width:96px;height:96px;border-radius:50%;padding:3px;background:linear-gradient(135deg,#25F4EE,#fff 45%,#FE2C55);position:relative;z-index:1;}
+.spc-tiktok .tt-avatar-wrap img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:3px solid #010101;}
+.spc-tiktok .tt-name{font-size:17px;font-weight:800;display:flex;align-items:center;gap:5px;position:relative;z-index:1;}
+.spc-tiktok .tt-handle{font-size:13px;color:#a8a8a8;font-weight:600;position:relative;z-index:1;}
+.spc-tiktok .tt-bio{font-size:12.5px;color:#e0e0e0;max-width:250px;line-height:1.4;position:relative;z-index:1;}
+.spc-tiktok .tt-stats{display:flex;gap:22px;margin-top:8px;position:relative;z-index:1;}
+.spc-tiktok .spc-statbox .n{font-size:16px;}
+.spc-tiktok .spc-statbox .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#a8a8a8;}
+.spc-tiktok[data-size="banner"]{flex-direction:row;text-align:left;padding:0 40px;justify-content:flex-start;gap:22px;}
+.spc-tiktok[data-size="banner"] .tt-stats{margin-top:0;}
+.spc-tiktok[data-size="banner"] .tt-bio{max-width:180px;}
+
+/* ---------- YouTube ---------- */
+.spc-youtube{
+  background:#0f0f0f;color:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
+}
+.spc-youtube .yt-banner{height:30%;min-height:80px;background:linear-gradient(120deg,#ff0000,#590000);flex:none;}
+.spc-youtube .yt-body{padding:0 22px 22px;display:flex;flex-direction:column;flex:1;justify-content:center;gap:8px;position:relative;}
+.spc-youtube .yt-avatar{width:78px;height:78px;border-radius:50%;object-fit:cover;border:3px solid #0f0f0f;margin-top:-39px;background:#0f0f0f;}
+.spc-youtube .yt-name{font-size:17px;font-weight:800;display:flex;align-items:center;gap:5px;}
+.spc-youtube .yt-handle{font-size:12.5px;color:#aaa;}
+.spc-youtube .yt-stats{font-size:12.5px;color:#aaa;}
+.spc-youtube .yt-stats b{color:#fff;}
+.spc-youtube .yt-bio{font-size:12.5px;color:#ccc;line-height:1.45;max-width:320px;}
+.spc-youtube .yt-sub-btn{
+  margin-top:8px;background:#ff0000;color:#fff;border:none;padding:9px 18px;border-radius:20px;
+  font-weight:700;font-size:12.5px;width:fit-content;
+}
+.spc-youtube[data-size="banner"]{flex-direction:row;}
+.spc-youtube[data-size="banner"] .yt-banner{width:26%;height:100%;flex:none;}
+.spc-youtube[data-size="banner"] .yt-body{justify-content:center;}
+.spc-youtube[data-size="banner"] .yt-avatar{margin-top:0;}
+
+/* ---------- GitHub ---------- */
+.spc-github{
+  background:#0d1117;color:#c9d1d9;border-radius:12px;padding:26px;border:1px solid #30363d;
+  display:flex;flex-direction:column;gap:14px;justify-content:center;
+}
+.spc-github.light{background:#ffffff;color:#1f2328;border-color:#d1d9e0;}
+.spc-github .gh-top{display:flex;gap:16px;align-items:flex-start;}
+.spc-github .gh-avatar{width:80px;height:80px;border-radius:10px;object-fit:cover;flex:none;border:1px solid #30363d;}
+.spc-github.light .gh-avatar{border-color:#d1d9e0;}
+.spc-github .gh-name{font-size:18px;font-weight:700;}
+.spc-github .gh-handle{font-size:14px;color:#8b949e;font-weight:400;}
+.spc-github.light .gh-handle{color:#59636e;}
+.spc-github .gh-bio{font-size:12.5px;color:#c9d1d9;line-height:1.45;margin-top:4px;}
+.spc-github.light .gh-bio{color:#1f2328;}
+.spc-github .gh-follow-btn{
+  margin-top:8px;background:#21262d;border:1px solid #30363d;color:#c9d1d9;padding:5px 14px;
+  border-radius:6px;font-size:12px;font-weight:600;width:fit-content;display:flex;align-items:center;gap:5px;
+}
+.spc-github.light .gh-follow-btn{background:#f6f8fa;border-color:#d1d9e0;color:#1f2328;}
+.spc-github .gh-stats{display:flex;gap:22px;padding-top:14px;border-top:1px solid #30363d;font-size:12.5px;}
+.spc-github.light .gh-stats{border-color:#d1d9e0;}
+.spc-github .gh-stats .n{font-size:15px;font-weight:700;color:#c9d1d9;}
+.spc-github.light .gh-stats .n{color:#1f2328;}
+.spc-github .gh-stats .l{color:#8b949e;font-weight:500;}
+.spc-github.light .gh-stats .l{color:#59636e;}
+.spc-github[data-size="banner"] .gh-top{width:100%;}
+
+/* ---------- Discord ---------- */
+.spc-discord{
+  background:#313338;color:#f2f3f5;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;
+}
+.spc-discord .dc-banner{height:78px;flex:none;background:linear-gradient(120deg,#5865F2,#8d95f2);}
+.spc-discord .dc-body{padding:0 20px 20px;position:relative;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center;}
+.spc-discord .dc-avatar-wrap{width:76px;height:76px;border-radius:50%;background:#313338;padding:5px;margin-top:-40px;position:relative;}
+.spc-discord .dc-avatar-wrap img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
+.spc-discord .dc-status{
+  position:absolute;width:19px;height:19px;border-radius:50%;border:4px solid #313338;bottom:2px;right:2px;
+  background:#3ba55d;
+}
+.spc-discord .dc-status.offline{background:#80848e;}
+.spc-discord .dc-card-inner{background:#2b2d31;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+.spc-discord .dc-name{font-size:16px;font-weight:800;display:flex;align-items:center;gap:6px;}
+.spc-discord .dc-tag{font-size:12px;color:#b5bac1;font-weight:500;}
+.spc-discord .dc-divider{height:1px;background:#3f4147;}
+.spc-discord .dc-section-label{font-size:10.5px;font-weight:800;text-transform:uppercase;color:#b5bac1;letter-spacing:.03em;}
+.spc-discord .dc-bio{font-size:12.5px;color:#dbdee1;line-height:1.4;}
+.spc-discord .dc-role{
+  display:inline-flex;align-items:center;gap:6px;background:#3a3c43;padding:4px 10px 4px 6px;border-radius:6px;
+  font-size:11.5px;font-weight:600;width:fit-content;
+}
+.spc-discord .dc-role .dot{width:9px;height:9px;border-radius:50%;background:#5865F2;}
+.spc-discord[data-size="banner"]{flex-direction:row;}
+.spc-discord[data-size="banner"] .dc-banner{width:26%;height:100%;}
+.spc-discord[data-size="banner"] .dc-avatar-wrap{margin-top:0;}
+
+/* ---------- Snapchat ---------- */
+.spc-snapchat{
+  background:#FFFC00;color:#111;border-radius:28px;padding:30px 26px;
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;justify-content:center;
+}
+.spc-snapchat .sc-avatar-wrap{
+  width:96px;height:96px;border-radius:50%;background:#fff;padding:5px;box-shadow:0 6px 16px rgba(0,0,0,.12);
+}
+.spc-snapchat .sc-avatar-wrap img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
+.spc-snapchat .sc-name{font-size:17px;font-weight:800;display:flex;align-items:center;gap:5px;}
+.spc-snapchat .sc-handle{font-size:13px;color:#3b3b3b;font-weight:600;}
+.spc-snapchat .sc-bio{font-size:12.5px;color:#222;line-height:1.4;max-width:250px;}
+.spc-snapchat .sc-stats{display:flex;gap:10px;margin-top:6px;}
+.spc-snapchat .sc-pill{
+  background:#fff;border-radius:16px;padding:8px 16px;display:flex;flex-direction:column;align-items:center;
+  box-shadow:0 3px 10px rgba(0,0,0,.08);
+}
+.spc-snapchat .sc-pill .n{font-size:14.5px;font-weight:800;}
+.spc-snapchat .sc-pill .l{font-size:9.5px;text-transform:uppercase;letter-spacing:.03em;color:#555;}
+.spc-snapchat[data-size="banner"]{flex-direction:row;padding:0 40px;justify-content:flex-start;gap:22px;text-align:left;}
+.spc-snapchat[data-size="banner"] .sc-stats{margin-top:0;}
+
+/* ---------- Spotify ---------- */
+.spc-spotify{
+  background:linear-gradient(180deg,#1a1a1a,#000);color:#fff;border-radius:16px;padding:26px;
+  display:flex;flex-direction:column;gap:16px;justify-content:center;
+}
+.spc-spotify .sp-profile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;}
+.spc-spotify .sp-avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);}
+.spc-spotify .sp-name{font-size:19px;font-weight:800;display:flex;align-items:center;gap:5px;}
+.spc-spotify .sp-bio{font-size:12.5px;color:#b3b3b3;max-width:260px;line-height:1.4;}
+.spc-spotify .sp-stats{display:flex;gap:22px;margin-top:4px;}
+.spc-spotify .sp-stats .n{color:#fff;}
+.spc-spotify .sp-stats .l{color:#b3b3b3;text-transform:uppercase;font-size:10.5px;letter-spacing:.03em;}
+.spc-spotify .sp-follow-btn{
+  margin-top:6px;border:1.5px solid #fff;background:transparent;color:#fff;padding:7px 20px;border-radius:20px;
+  font-weight:700;font-size:12px;
+}
+/* now playing mode */
+.spc-spotify .sp-now-playing{display:flex;gap:14px;align-items:center;background:#181818;border-radius:10px;padding:14px;}
+.spc-spotify .sp-album{width:64px;height:64px;border-radius:6px;object-fit:cover;flex:none;box-shadow:0 6px 16px rgba(0,0,0,.5);}
+.spc-spotify .sp-track-info{min-width:0;flex:1;}
+.spc-spotify .sp-track-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.spc-spotify .sp-track-artist{font-size:12px;color:#b3b3b3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.spc-spotify .sp-bars{display:flex;align-items:flex-end;gap:2px;height:16px;flex:none;}
+.spc-spotify .sp-bars span{width:3px;background:#1DB954;border-radius:2px;animation:spcBar 1s ease-in-out infinite;}
+.spc-spotify .sp-bars span:nth-child(1){height:60%;animation-delay:0s;}
+.spc-spotify .sp-bars span:nth-child(2){height:100%;animation-delay:.2s;}
+.spc-spotify .sp-bars span:nth-child(3){height:40%;animation-delay:.4s;}
+.spc-spotify .sp-bars span:nth-child(4){height:80%;animation-delay:.1s;}
+@keyframes spcBar{0%,100%{transform:scaleY(.4);}50%{transform:scaleY(1);}}
+.spc-spotify .sp-progress{height:3px;background:#4d4d4d;border-radius:2px;margin-top:10px;overflow:hidden;}
+.spc-spotify .sp-progress .fill{height:100%;width:38%;background:#1DB954;border-radius:2px;}
+.spc-spotify[data-size="banner"] .sp-profile{flex-direction:row;text-align:left;}
+
+/* animate card mount */
+@keyframes spcFadeIn{from{opacity:0;transform:translateY(6px) scale(.98);}to{opacity:1;transform:translateY(0) scale(1);}}
+.spc-card{animation:spcFadeIn .4s cubic-bezier(.2,.9,.25,1);}
+</style>
+</head>
+<body data-theme="light">
+
+<!-- ============================================================
+     HEADER
+     ============================================================ -->
+<header class="app-header">
+  <h1><span class="logo-mark">SC</span>Social Profile Card Generator<span class="sub">— mockup &amp; demo tool</span></h1>
+  <button class="theme-toggle" id="themeToggle" title="Toggle tool theme" aria-label="Toggle theme">🌙</button>
+</header>
+
+<div class="app-body">
+  <!-- ============================================================
+       SIDEBAR
+       ============================================================ -->
+  <aside class="sidebar">
+
+    <div class="section-title">Platform</div>
+    <div class="platform-grid" id="platformGrid"></div>
+
+    <div class="section-title">Profile</div>
+
+    <div class="field-group">
+      <label for="fDisplayName">Display name</label>
+      <input type="text" id="fDisplayName" placeholder="Jane Doe">
+    </div>
+    <div class="field-group">
+      <label for="fUsername">Username / handle</label>
+      <input type="text" id="fUsername" placeholder="janedoe">
+    </div>
+    <div class="field-group">
+      <label for="fBio">Bio / tagline</label>
+      <textarea id="fBio" placeholder="Say something about yourself…"></textarea>
+    </div>
+    <div class="field-group">
+      <label>Avatar</label>
+      <div class="avatar-row">
+        <img id="avatarPreview" class="avatar-preview-sm" src="" alt="avatar preview">
+        <button class="btn-mini" id="btnUpload">Upload image</button>
+        <button class="btn-mini" id="btnClearAvatar">Use placeholder</button>
+        <input type="file" id="fAvatarFile" accept="image/*" style="display:none">
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="field-group">
+        <label id="lblFollowers" for="fFollowers">Followers</label>
+        <input type="number" id="fFollowers" min="0" value="1500">
+      </div>
+      <div class="field-group">
+        <label id="lblFollowing" for="fFollowing">Following</label>
+        <input type="number" id="fFollowing" min="0" value="320">
+      </div>
+    </div>
+
+    <div id="extraFieldsMount"></div>
+
+    <div class="section-title">Badges</div>
+    <div class="toggle-row" id="rowVerified">
+      <span>Verified badge</span>
+      <label class="switch"><input type="checkbox" id="fVerified" checked><span class="track"></span></label>
+    </div>
+    <div class="toggle-row" id="rowOnline">
+      <span>Online status</span>
+      <label class="switch"><input type="checkbox" id="fOnline" checked><span class="track"></span></label>
+    </div>
+
+    <div class="section-title">Card size</div>
+    <div class="size-grid" id="sizeGrid">
+      <button class="size-btn active" data-size="default"><span class="shape"></span>Card</button>
+      <button class="size-btn" data-size="square"><span class="shape"></span>Square</button>
+      <button class="size-btn" data-size="story"><span class="shape"></span>Story</button>
+      <button class="size-btn" data-size="banner"><span class="shape"></span>Banner</button>
+    </div>
+
+    <div class="section-title">Accent color</div>
+    <div class="field-group">
+      <div class="color-row">
+        <input type="color" id="fAccent" value="#5b5bf6">
+        <button class="btn-mini" id="btnResetAccent">Reset to platform default</button>
+      </div>
+    </div>
+
+    <button class="btn-random" id="btnRandom">🎲 Random Data</button>
+
+    <div class="section-title">Export</div>
+    <div class="export-grid">
+      <button class="btn-export" id="btnPNG">⬇ PNG</button>
+      <button class="btn-export" id="btnPDF">⬇ PDF</button>
+      <button class="btn-export wide" id="btnViewCode">&lt;/&gt; View / Copy Code</button>
+      <button class="btn-export wide" id="btnEmbed">⧉ Copy Embed Snippet</button>
+    </div>
+
+  </aside>
+
+  <!-- ============================================================
+       STAGE
+       ============================================================ -->
+  <main class="stage-wrap">
+    <div class="stage-toolbar">
+      <div class="pill">Platform: <b id="pillPlatform">Instagram</b></div>
+      <div class="pill">Size: <b id="pillSize">Card</b></div>
+    </div>
+    <div class="stage">
+      <div id="cardMount"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ============================================================
+     MODAL — VIEW / COPY CODE
+     ============================================================ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Card code</h3>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-tabs">
+      <button class="modal-tab active" data-tab="full">Standalone HTML</button>
+      <button class="modal-tab" data-tab="embed">Embed snippet</button>
+    </div>
+    <div class="modal-body">
+      <pre id="codeOutput"></pre>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-secondary" id="modalCloseBtn">Close</button>
+      <button class="btn-primary" id="modalCopyBtn">Copy code</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =============================================================
+   SOCIAL PROFILE CARD GENERATOR — APP LOGIC
+   Structure:
+     1. Platform config (colors, labels, extra fields)
+     2. State
+     3. Helpers (number format, placeholder avatar, random data)
+     4. Card template renderers (one per platform)
+     5. Sidebar field rendering / binding
+     6. Render pipeline
+     7. Export (PNG / PDF / code / embed)
+     8. Init
+   ============================================================= */
+
+/* ---------------- 1. PLATFORM CONFIG ---------------- */
+const PLATFORMS = [
+  {
+    id:'instagram', label:'Instagram', color:'#d62976', iconLetter:'IG',
+    followerLabel:'Followers', followingLabel:'Following',
+    showOnline:false,
+    extra:[{key:'posts',label:'Posts',type:'number',def:128}],
+  },
+  {
+    id:'twitter', label:'Twitter / X', color:'#1d9bf0', iconLetter:'X',
+    followerLabel:'Followers', followingLabel:'Following',
+    showOnline:false,
+    extra:[{key:'joinDate',label:'Joined date',type:'text',def:'Joined March 2019'}],
+  },
+  {
+    id:'facebook', label:'Facebook', color:'#1877f2', iconLetter:'f',
+    followerLabel:'Friends', followingLabel:'Following',
+    showOnline:false,
+    extra:[{key:'mutual',label:'Mutual friends',type:'number',def:12}],
+  },
+  {
+    id:'linkedin', label:'LinkedIn', color:'#0a66c2', iconLetter:'in',
+    followerLabel:'Connections', followingLabel:'Followers',
+    showOnline:false,
+    extra:[
+      {key:'headline',label:'Headline',type:'text',def:'Product Designer'},
+      {key:'company',label:'Company',type:'text',def:'Acme Inc.'},
+      {key:'location',label:'Location',type:'text',def:'San Francisco, CA'},
+    ],
+  },
+  {
+    id:'tiktok', label:'TikTok', color:'#FE2C55', iconLetter:'TT',
+    followerLabel:'Followers', followingLabel:'Following',
+    showOnline:false,
+    extra:[{key:'likes',label:'Likes',type:'number',def:452000}],
+  },
+  {
+    id:'youtube', label:'YouTube', color:'#ff0000', iconLetter:'YT',
+    followerLabel:'Subscribers', followingLabel:'Videos',
+    showOnline:false,
+    extra:[{key:'videos',label:'Video count',type:'number',def:214}],
+  },
+  {
+    id:'github', label:'GitHub', color:'#238636', iconLetter:'GH',
+    followerLabel:'Followers', followingLabel:'Following',
+    showOnline:false,
+    extra:[
+      {key:'repos',label:'Repositories',type:'number',def:42},
+      {key:'contributions',label:'Contributions (yr)',type:'number',def:1287},
+      {key:'lightMode',label:'Light card style',type:'checkbox',def:false},
+    ],
+  },
+  {
+    id:'discord', label:'Discord', color:'#5865F2', iconLetter:'DC',
+    followerLabel:'Servers', followingLabel:'Friends',
+    showOnline:true,
+    extra:[
+      {key:'tag',label:'Tag / discriminator',type:'text',def:'#0427'},
+      {key:'role',label:'Role badge',type:'text',def:'Moderator'},
+    ],
+  },
+  {
+    id:'snapchat', label:'Snapchat', color:'#FFFC00', iconLetter:'SC',
+    followerLabel:'Friends', followingLabel:'Following',
+    showOnline:false,
+    extra:[{key:'snapScore',label:'Snap score',type:'number',def:48210}],
+  },
+  {
+    id:'spotify', label:'Spotify', color:'#1DB954', iconLetter:'SP',
+    followerLabel:'Followers', followingLabel:'Following',
+    showOnline:false,
+    extra:[
+      {key:'nowPlaying',label:'"Now Playing" style',type:'checkbox',def:false},
+      {key:'track',label:'Track title',type:'text',def:'Midnight City'},
+      {key:'artist',label:'Artist',type:'text',def:'M83'},
+      {key:'playlists',label:'Playlists',type:'number',def:37},
+    ],
+  },
+];
+const PLATFORM_MAP = Object.fromEntries(PLATFORMS.map(p=>[p.id,p]));
+
+/* ---------------- 2. STATE ---------------- */
+const state = {
+  platform:'instagram',
+  displayName:'Jane Doe',
+  username:'janedoe',
+  bio:'Digital creator ✨ Coffee-powered design & travel stories.',
+  avatarData:null, // uploaded dataURL, else null -> placeholder generated
+  followers:15200,
+  following:342,
+  verified:true,
+  online:true,
+  accent:null, // null = use platform default
+  size:'default',
+  extra:{}, // filled per-platform on switch
+};
+
+/* seed default extras */
+function seedExtras(platformId){
+  const cfg = PLATFORM_MAP[platformId];
+  cfg.extra.forEach(f=>{
+    if(!(f.key in state.extra)) state.extra[f.key]=f.def;
+  });
+}
+PLATFORMS.forEach(p=>seedExtras(p.id));
+
+/* ---------------- 3. HELPERS ---------------- */
+function formatNumber(num){
+  num = Number(num)||0;
+  const sign = num<0?'-':'';
+  num = Math.abs(num);
+  if (num>=1e9) return sign+trimDec(num/1e9)+'B';
+  if (num>=1e6) return sign+trimDec(num/1e6)+'M';
+  if (num>=1e3) return sign+trimDec(num/1e3)+'K';
+  return sign+String(Math.round(num));
+}
+function trimDec(n){
+  return (Math.round(n*10)/10).toFixed(1).replace(/\.0$/,'');
+}
+function initials(name){
+  if(!name) return '?';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if(parts.length===0) return '?';
+  if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
+  return (parts[0][0]+parts[parts.length-1][0]).toUpperCase();
+}
+function escapeXML(str){
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+// Generates a self-contained SVG data URI avatar placeholder (works in exported code too)
+function placeholderAvatar(name, bg){
+  const txt = escapeXML(initials(name));
+  const color = bg || '#5b5bf6';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+    <rect width="200" height="200" fill="${color}"/>
+    <text x="50%" y="53%" text-anchor="middle" dy=".1em" font-family="Arial, sans-serif" font-size="80" font-weight="700" fill="#ffffff">${txt}</text>
+  </svg>`;
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+}
+function currentAvatarSrc(){
+  if(state.avatarData) return state.avatarData;
+  const cfg = PLATFORM_MAP[state.platform];
+  return placeholderAvatar(state.displayName || state.username, state.accent || cfg.color);
+}
+function accentOf(){ return state.accent || PLATFORM_MAP[state.platform].color; }
+
+function verifiedBadgeSVG(color){
+  return `<span class="spc-verified" style="background:${color}"><svg viewBox="0 0 24 24" fill="none"><path d="M9 12.5l2 2 4.5-5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+}
+
+/* ---------------- RANDOM DATA ---------------- */
+const RAND_NAMES = ['Ava Thompson','Liam Carter','Sofia Rossi','Noah Bennett','Maya Patel','Ethan Brooks','Zara Malik','Leo Fischer','Grace Kim','Oscar Reyes','Chloe Nguyen','Adam Sinclair'];
+const RAND_BIOS = [
+  'Building things on the internet 🚀',
+  'Coffee first, code second ☕',
+  'Sharing stories, one post at a time.',
+  'Designer by day, gamer by night.',
+  'Chasing sunsets & good ideas 🌅',
+  'Full-time dreamer, part-time realist.',
+  'Making the web a little more beautiful.',
+  'Here for the good vibes only ✌️',
+];
+function randomAvatarColor(){
+  const palette = ['#5b5bf6','#c56bf0','#ff8a65','#26de81','#feca57','#ff6b81','#54a0ff','#1dd1a1'];
+  return palette[Math.floor(Math.random()*palette.length)];
+}
+function rnd(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function randomizeData(){
+  const name = pick(RAND_NAMES);
+  state.displayName = name;
+  state.username = name.toLowerCase().replace(/[^a-z]+/g,'').slice(0,12) + rnd(1,99);
+  state.bio = pick(RAND_BIOS);
+  state.avatarData = null; // fall back to fresh placeholder
+  state.followers = rnd(500, 2_500_000);
+  state.following = rnd(50, 2000);
+  state.verified = Math.random() > 0.4;
+  state.online = Math.random() > 0.3;
+
+  const cfg = PLATFORM_MAP[state.platform];
+  cfg.extra.forEach(f=>{
+    if(f.type==='number') state.extra[f.key] = rnd(10, f.key==='contributions'?5000:f.def*20 || 500);
+    if(f.type==='text' && f.key!=='headline' && f.key!=='company' && f.key!=='track' && f.key!=='artist' && f.key!=='tag' && f.key!=='role' && f.key!=='joinDate' && f.key!=='location') state.extra[f.key]=f.def;
+  });
+  if(cfg.id==='linkedin'){
+    state.extra.headline = pick(['Product Designer','Software Engineer','Marketing Lead','Founder & CEO','Data Scientist','UX Researcher']);
+    state.extra.company = pick(['Acme Inc.','Northwind Labs','Vertex Studio','Bright Path Co.','Nova Systems']);
+    state.extra.location = pick(['San Francisco, CA','New York, NY','Austin, TX','Remote','London, UK']);
+  }
+  if(cfg.id==='discord'){
+    state.extra.tag = '#'+String(rnd(1,9999)).padStart(4,'0');
+    state.extra.role = pick(['Moderator','Admin','VIP Member','Core Team','Verified Bot']);
+  }
+  if(cfg.id==='spotify'){
+    state.extra.track = pick(['Midnight City','Sunflower','Blinding Lights','Levitating','Circles','Electric Feel']);
+    state.extra.artist = pick(['M83','Post Malone','The Weeknd','Dua Lipa','Post Malone','MGMT']);
+  }
+  if(cfg.id==='twitter'){
+    state.extra.joinDate = 'Joined '+pick(['January','March','June','September','November'])+' '+rnd(2010,2023);
+  }
+  syncFieldsFromState();
+  render();
+}
+
+/* ---------------- 4. CARD TEMPLATES ---------------- */
+const TEMPLATES = {
+  instagram(s){
+    const cfg = PLATFORM_MAP.instagram, accent = accentOf();
+    return `
+    <div class="spc-card spc-instagram" data-size="${s.size}">
+      <div class="ig-ring"><div class="inner"><img src="${currentAvatarSrc()}" alt=""></div></div>
+      <div class="ig-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#3897f0'):''}</div>
+      <div class="ig-handle">@${escapeHTML(s.username)}</div>
+      ${s.bio?`<div class="ig-bio">${escapeHTML(s.bio)}</div>`:''}
+      <div class="ig-stats">
+        <div class="spc-statbox"><span class="n">${formatNumber(s.extra.posts)}</span><span class="l">Posts</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.followers)}</span><span class="l">Followers</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.following)}</span><span class="l">Following</span></div>
+      </div>
+    </div>`;
+  },
+  twitter(s){
+    return `
+    <div class="spc-card spc-twitter" data-size="${s.size}">
+      <div class="tw-top">
+        <img class="tw-avatar" src="${currentAvatarSrc()}" alt="">
+        <div class="tw-xmark">𝕏</div>
+      </div>
+      <div>
+        <div class="tw-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#1d9bf0'):''}</div>
+        <div class="tw-handle">@${escapeHTML(s.username)}</div>
+      </div>
+      ${s.bio?`<div class="tw-bio">${escapeHTML(s.bio)}</div>`:''}
+      <div class="tw-joined">📅 ${escapeHTML(s.extra.joinDate)}</div>
+      <div class="tw-stats">
+        <span><b>${formatNumber(s.following)}</b> <span>Following</span></span>
+        <span><b>${formatNumber(s.followers)}</b> <span>Followers</span></span>
+      </div>
+    </div>`;
+  },
+  facebook(s){
+    return `
+    <div class="spc-card spc-facebook" data-size="${s.size}">
+      <div class="fb-cover"><div class="fb-avatar-wrap"><img src="${currentAvatarSrc()}" alt=""></div></div>
+      <div class="fb-body">
+        <div class="fb-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#1877f2'):''}</div>
+        ${s.bio?`<div class="fb-bio">${escapeHTML(s.bio)}</div>`:''}
+        <div class="fb-stats"><b>${formatNumber(s.followers)}</b><span>Friends&nbsp;·&nbsp;</span><b>${formatNumber(s.extra.mutual)}</b><span>&nbsp;mutual</span></div>
+      </div>
+    </div>`;
+  },
+  linkedin(s){
+    return `
+    <div class="spc-card spc-linkedin" data-size="${s.size}">
+      <div class="li-banner"><div class="li-avatar-wrap"><img src="${currentAvatarSrc()}" alt=""></div></div>
+      <div class="li-body">
+        <div class="li-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#0a66c2'):''}</div>
+        <div class="li-headline">${escapeHTML(s.extra.headline)}</div>
+        <div class="li-company">${escapeHTML(s.extra.company)}</div>
+        <div class="li-loc">${escapeHTML(s.extra.location)}</div>
+        <div class="li-stats">${formatNumber(s.followers)}+ connections</div>
+      </div>
+    </div>`;
+  },
+  tiktok(s){
+    return `
+    <div class="spc-card spc-tiktok" data-size="${s.size}">
+      <div class="tt-avatar-wrap"><img src="${currentAvatarSrc()}" alt=""></div>
+      <div class="tt-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#25F4EE'):''}</div>
+      <div class="tt-handle">@${escapeHTML(s.username)}</div>
+      ${s.bio?`<div class="tt-bio">${escapeHTML(s.bio)}</div>`:''}
+      <div class="tt-stats">
+        <div class="spc-statbox"><span class="n">${formatNumber(s.following)}</span><span class="l">Following</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.followers)}</span><span class="l">Followers</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.extra.likes)}</span><span class="l">Likes</span></div>
+      </div>
+    </div>`;
+  },
+  youtube(s){
+    return `
+    <div class="spc-card spc-youtube" data-size="${s.size}">
+      <div class="yt-banner"></div>
+      <div class="yt-body">
+        <img class="yt-avatar" src="${currentAvatarSrc()}" alt="">
+        <div class="yt-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#ff0000'):''}</div>
+        <div class="yt-handle">@${escapeHTML(s.username)}</div>
+        <div class="yt-stats"><b>${formatNumber(s.followers)}</b> subscribers &nbsp;·&nbsp; <b>${formatNumber(s.extra.videos)}</b> videos</div>
+        ${s.bio?`<div class="yt-bio">${escapeHTML(s.bio)}</div>`:''}
+        <button class="yt-sub-btn">Subscribe</button>
+      </div>
+    </div>`;
+  },
+  github(s){
+    const light = !!s.extra.lightMode;
+    return `
+    <div class="spc-card spc-github ${light?'light':''}" data-size="${s.size}">
+      <div class="gh-top">
+        <img class="gh-avatar" src="${currentAvatarSrc()}" alt="">
+        <div>
+          <div class="gh-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#238636'):''}</div>
+          <div class="gh-handle">@${escapeHTML(s.username)}</div>
+          ${s.bio?`<div class="gh-bio">${escapeHTML(s.bio)}</div>`:''}
+          <div class="gh-follow-btn">＋ Follow</div>
+        </div>
+      </div>
+      <div class="gh-stats">
+        <div class="spc-statbox"><span class="n">${formatNumber(s.extra.repos)}</span><span class="l">Repos</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.followers)}</span><span class="l">Followers</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.following)}</span><span class="l">Following</span></div>
+        <div class="spc-statbox"><span class="n">${formatNumber(s.extra.contributions)}</span><span class="l">Contributions</span></div>
+      </div>
+    </div>`;
+  },
+  discord(s){
+    return `
+    <div class="spc-card spc-discord" data-size="${s.size}">
+      <div class="dc-banner"></div>
+      <div class="dc-body">
+        <div class="dc-avatar-wrap">
+          <img src="${currentAvatarSrc()}" alt="">
+          <span class="dc-status ${s.online?'':'offline'}"></span>
+        </div>
+        <div class="dc-card-inner">
+          <div>
+            <div class="dc-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#5865F2'):''}</div>
+            <div class="dc-tag">${escapeHTML(s.username)}${escapeHTML(s.extra.tag)}</div>
+          </div>
+          <div class="dc-role"><span class="dot"></span>${escapeHTML(s.extra.role)}</div>
+          <div class="dc-divider"></div>
+          <div>
+            <div class="dc-section-label">About me</div>
+            <div class="dc-bio">${escapeHTML(s.bio)}</div>
+          </div>
+          <div class="dc-divider"></div>
+          <div class="dc-bio"><b>${formatNumber(s.followers)}</b> servers &nbsp;·&nbsp; <b>${formatNumber(s.following)}</b> friends</div>
+        </div>
+      </div>
+    </div>`;
+  },
+  snapchat(s){
+    return `
+    <div class="spc-card spc-snapchat" data-size="${s.size}">
+      <div class="sc-avatar-wrap"><img src="${currentAvatarSrc()}" alt=""></div>
+      <div class="sc-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#111'):''}</div>
+      <div class="sc-handle">@${escapeHTML(s.username)}</div>
+      ${s.bio?`<div class="sc-bio">${escapeHTML(s.bio)}</div>`:''}
+      <div class="sc-stats">
+        <div class="sc-pill"><span class="n">${formatNumber(s.followers)}</span><span class="l">Friends</span></div>
+        <div class="sc-pill"><span class="n">${formatNumber(s.extra.snapScore)}</span><span class="l">Snap Score</span></div>
+      </div>
+    </div>`;
+  },
+  spotify(s){
+    if(s.extra.nowPlaying){
+      return `
+      <div class="spc-card spc-spotify" data-size="${s.size}">
+        <div class="sp-now-playing">
+          <img class="sp-album" src="${currentAvatarSrc()}" alt="">
+          <div class="sp-track-info">
+            <div class="sp-track-title">${escapeHTML(s.extra.track)}</div>
+            <div class="sp-track-artist">${escapeHTML(s.extra.artist)}</div>
+            <div class="sp-progress"><div class="fill"></div></div>
+          </div>
+          <div class="sp-bars"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="sp-profile">
+          <img class="sp-avatar" src="${currentAvatarSrc()}" alt="">
+          <div class="sp-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#1DB954'):''}</div>
+          ${s.bio?`<div class="sp-bio">${escapeHTML(s.bio)}</div>`:''}
+        </div>
+      </div>`;
+    }
+    return `
+    <div class="spc-card spc-spotify" data-size="${s.size}">
+      <div class="sp-profile">
+        <img class="sp-avatar" src="${currentAvatarSrc()}" alt="">
+        <div class="sp-name">${escapeHTML(s.displayName)} ${s.verified?verifiedBadgeSVG('#1DB954'):''}</div>
+        ${s.bio?`<div class="sp-bio">${escapeHTML(s.bio)}</div>`:''}
+        <div class="sp-stats">
+          <div class="spc-statbox"><span class="n">${formatNumber(s.followers)}</span><span class="l">Followers</span></div>
+          <div class="spc-statbox"><span class="n">${formatNumber(s.following)}</span><span class="l">Following</span></div>
+          <div class="spc-statbox"><span class="n">${formatNumber(s.extra.playlists)}</span><span class="l">Playlists</span></div>
+        </div>
+        <button class="sp-follow-btn">Follow</button>
+      </div>
+    </div>`;
+  },
+};
+function escapeHTML(str){
+  return String(str==null?'':str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ---------------- 5. SIDEBAR RENDERING ---------------- */
+const platformGrid = document.getElementById('platformGrid');
+PLATFORMS.forEach(p=>{
+  const btn = document.createElement('button');
+  btn.className='plat-btn'+(p.id===state.platform?' active':'');
+  btn.style.setProperty('--pc',p.color);
+  btn.dataset.platform = p.id;
+  btn.innerHTML = `<span class="plat-icon" style="background:${p.color}">${p.iconLetter}</span><span>${p.label}</span>`;
+  btn.addEventListener('click',()=>switchPlatform(p.id));
+  platformGrid.appendChild(btn);
+});
+
+function switchPlatform(id){
+  state.platform = id;
+  seedExtras(id);
+  document.querySelectorAll('.plat-btn').forEach(b=>b.classList.toggle('active', b.dataset.platform===id));
+  const cfg = PLATFORM_MAP[id];
+  document.getElementById('lblFollowers').textContent = cfg.followerLabel;
+  document.getElementById('lblFollowing').textContent = cfg.followingLabel;
+  document.getElementById('rowOnline').style.display = cfg.showOnline ? 'flex' : 'none';
+  document.getElementById('pillPlatform').textContent = cfg.label;
+  renderExtraFields();
+  animateSwapThenRender();
+}
+
+function renderExtraFields(){
+  const cfg = PLATFORM_MAP[state.platform];
+  const mount = document.getElementById('extraFieldsMount');
+  mount.innerHTML='';
+  if(cfg.extra.length){
+    const title = document.createElement('div');
+    title.className='section-title';
+    title.textContent = cfg.label+' details';
+    mount.appendChild(title);
+  }
+  cfg.extra.forEach(f=>{
+    const wrap = document.createElement('div');
+    if(f.type==='checkbox'){
+      wrap.className='toggle-row';
+      wrap.innerHTML = `<span>${f.label}</span>`;
+      const label = document.createElement('label');
+      label.className='switch';
+      label.innerHTML = `<input type="checkbox" ${state.extra[f.key]?'checked':''}><span class="track"></span>`;
+      label.querySelector('input').addEventListener('change',e=>{
+        state.extra[f.key]=e.target.checked; render();
+      });
+      wrap.appendChild(label);
+    } else {
+      wrap.className='field-group';
+      wrap.innerHTML = `<label>${f.label}</label>`;
+      const input = document.createElement('input');
+      input.type = f.type==='number'?'number':'text';
+      input.value = state.extra[f.key];
+      input.addEventListener('input',e=>{
+        state.extra[f.key] = f.type==='number'? (parseInt(e.target.value)||0) : e.target.value;
+        render();
+      });
+      wrap.appendChild(input);
+    }
+    mount.appendChild(wrap);
+  });
+}
+
+function syncFieldsFromState(){
+  document.getElementById('fDisplayName').value = state.displayName;
+  document.getElementById('fUsername').value = state.username;
+  document.getElementById('fBio').value = state.bio;
+  document.getElementById('fFollowers').value = state.followers;
+  document.getElementById('fFollowing').value = state.following;
+  document.getElementById('fVerified').checked = state.verified;
+  document.getElementById('fOnline').checked = state.online;
+  document.getElementById('avatarPreview').src = currentAvatarSrc();
+  renderExtraFields();
+}
+
+/* field bindings */
+document.getElementById('fDisplayName').addEventListener('input',e=>{state.displayName=e.target.value; syncAvatarPreview(); render();});
+document.getElementById('fUsername').addEventListener('input',e=>{state.username=e.target.value; render();});
+document.getElementById('fBio').addEventListener('input',e=>{state.bio=e.target.value; render();});
+document.getElementById('fFollowers').addEventListener('input',e=>{state.followers=parseInt(e.target.value)||0; render();});
+document.getElementById('fFollowing').addEventListener('input',e=>{state.following=parseInt(e.target.value)||0; render();});
+document.getElementById('fVerified').addEventListener('change',e=>{state.verified=e.target.checked; render();});
+document.getElementById('fOnline').addEventListener('change',e=>{state.online=e.target.checked; render();});
+
+function syncAvatarPreview(){ document.getElementById('avatarPreview').src = currentAvatarSrc(); }
+
+document.getElementById('btnUpload').addEventListener('click',()=>document.getElementById('fAvatarFile').click());
+document.getElementById('fAvatarFile').addEventListener('change',e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    state.avatarData = ev.target.result;
+    syncAvatarPreview();
+    render();
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('btnClearAvatar').addEventListener('click',()=>{
+  state.avatarData = null;
+  syncAvatarPreview();
+  render();
+});
+
+/* size buttons */
+document.getElementById('sizeGrid').addEventListener('click',e=>{
+  const btn = e.target.closest('.size-btn');
+  if(!btn) return;
+  state.size = btn.dataset.size;
+  document.querySelectorAll('.size-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  document.getElementById('pillSize').textContent = btn.textContent.trim();
+  animateSwapThenRender();
+});
+
+/* accent color */
+document.getElementById('fAccent').addEventListener('input',e=>{
+  state.accent = e.target.value; render();
+});
+document.getElementById('btnResetAccent').addEventListener('click',()=>{
+  state.accent = null;
+  document.getElementById('fAccent').value = PLATFORM_MAP[state.platform].color;
+  render();
+});
+
+/* random data */
+document.getElementById('btnRandom').addEventListener('click',()=>{
+  animateSwap();
+  setTimeout(randomizeData,120);
+});
+
+/* ---------------- 6. RENDER PIPELINE ---------------- */
+const cardMount = document.getElementById('cardMount');
+function render(){
+  cardMount.innerHTML = TEMPLATES[state.platform]({...state, size:state.size});
+}
+function animateSwap(){
+  cardMount.classList.add('swap');
+}
+function animateSwapThenRender(){
+  animateSwap();
+  setTimeout(()=>{
+    render();
+    cardMount.classList.remove('swap');
+  },160);
+}
+
+/* ---------------- THEME TOGGLE (tool UI) ---------------- */
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.addEventListener('click',()=>{
+  const body = document.body;
+  const isDark = body.getAttribute('data-theme')==='dark';
+  body.setAttribute('data-theme', isDark?'light':'dark');
+  themeToggle.textContent = isDark?'🌙':'☀️';
+});
+
+/* ---------------- 7. EXPORT ---------------- */
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+document.getElementById('btnPNG').addEventListener('click', async ()=>{
+  const cardEl = cardMount.querySelector('.spc-card');
+  if(!cardEl) return;
+  toast('Rendering PNG…');
+  const canvas = await html2canvas(cardEl,{backgroundColor:null, scale:2, useCORS:true});
+  const link = document.createElement('a');
+  link.download = `${state.platform}-card.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+document.getElementById('btnPDF').addEventListener('click', async ()=>{
+  const cardEl = cardMount.querySelector('.spc-card');
+  if(!cardEl) return;
+  toast('Rendering PDF…');
+  const canvas = await html2canvas(cardEl,{backgroundColor:'#ffffff', scale:2, useCORS:true});
+  const { jsPDF } = window.jspdf;
+  const imgData = canvas.toDataURL('image/png');
+  const w = canvas.width, h = canvas.height;
+  const orientation = w>h ? 'landscape':'portrait';
+  const pdf = new jsPDF({orientation, unit:'pt', format:[w/2,h/2]});
+  pdf.addImage(imgData,'PNG',0,0,w/2,h/2);
+  pdf.save(`${state.platform}-card.pdf`);
+});
+
+/* ---- code generation: build a fully standalone document for the current card ---- */
+function buildStandaloneHTML(){
+  const cardHTML = TEMPLATES[state.platform]({...state, size:state.size}).trim();
+  const css = document.querySelector('style').textContent
+    .split('/* =========================================================\n   5. SHARED CARD BASE')[1];
+  const fullCardCSS = '/* SHARED CARD BASE'+css;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${PLATFORM_MAP[state.platform].label} Profile Card</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f4f7;font-family:'Inter',sans-serif;}
+${fullCardCSS}
+</style>
+</head>
+<body>
+${cardHTML}
+</body>
+</html>`;
+}
+
+function buildEmbedSnippet(){
+  // minimal condensed version — just the card markup + a slim inline style block
+  const cardHTML = TEMPLATES[state.platform]({...state, size:state.size}).trim();
+  const css = document.querySelector('style').textContent
+    .split('/* =========================================================\n   5. SHARED CARD BASE')[1];
+  const fullCardCSS = '/* SHARED CARD BASE'+css;
+  return `<style>${fullCardCSS}</style>\n${cardHTML}`;
+}
+
+let currentCodeTab = 'full';
+function refreshCodeOutput(){
+  const out = document.getElementById('codeOutput');
+  out.textContent = currentCodeTab==='full' ? buildStandaloneHTML() : buildEmbedSnippet();
+}
+
+document.getElementById('btnViewCode').addEventListener('click',()=>{
+  currentCodeTab='full';
+  document.querySelectorAll('.modal-tab').forEach(t=>t.classList.toggle('active',t.dataset.tab==='full'));
+  refreshCodeOutput();
+  document.getElementById('modalOverlay').classList.add('show');
+});
+document.querySelectorAll('.modal-tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    currentCodeTab = tab.dataset.tab;
+    document.querySelectorAll('.modal-tab').forEach(t=>t.classList.toggle('active',t===tab));
+    refreshCodeOutput();
+  });
+});
+document.getElementById('modalClose').addEventListener('click',closeModal);
+document.getElementById('modalCloseBtn').addEventListener('click',closeModal);
+document.getElementById('modalOverlay').addEventListener('click',e=>{
+  if(e.target.id==='modalOverlay') closeModal();
+});
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('show'); }
+
+document.getElementById('modalCopyBtn').addEventListener('click',()=>{
+  const text = document.getElementById('codeOutput').textContent;
+  copyToClipboard(text);
+  toast('Code copied to clipboard');
+});
+
+document.getElementById('btnEmbed').addEventListener('click',()=>{
+  copyToClipboard(buildEmbedSnippet());
+  toast('Embed snippet copied to clipboard');
+});
+
+function copyToClipboard(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); document.body.removeChild(ta);
+}
+
+/* ---------------- 8. INIT ---------------- */
+seedExtras(state.platform);
+syncFieldsFromState();
+document.getElementById('rowOnline').style.display = PLATFORM_MAP[state.platform].showOnline ? 'flex':'none';
+document.getElementById('lblFollowers').textContent = PLATFORM_MAP[state.platform].followerLabel;
+document.getElementById('lblFollowing').textContent = PLATFORM_MAP[state.platform].followingLabel;
+render();
+</script>
+</body>
+</html>
